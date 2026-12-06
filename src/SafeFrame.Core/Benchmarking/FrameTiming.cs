@@ -17,8 +17,9 @@ public sealed record FrameCapture
 }
 
 /// <summary>
-/// Reads PresentMon CSV output. Supports PresentMon 2.x ("FrameTime", "GPUBusy") and 1.x /
-/// --v1_metrics ("MsBetweenPresents"). Rows that don't parse are counted, never guessed.
+/// Reads PresentMon CSV output. Supports PresentMon 2.x ("FrameTime"/"GPUBusy" in early 2.x,
+/// "MsBetweenPresents"/"MsGPUBusy" in 2.3+) and 1.x / --v1_metrics ("MsBetweenPresents").
+/// Rows that don't parse are counted, never guessed.
 /// </summary>
 public static class PresentMonCsv
 {
@@ -38,7 +39,8 @@ public static class PresentMonCsv
             return -1;
         }
         int app = Col("Application", "ProcessName"), pid = Col("ProcessID"), swap = Col("SwapChainAddress");
-        int ft = Col("FrameTime", "MsBetweenPresents"), gpu = Col("GPUBusy");
+        // PresentMon 2.0–2.2 wrote "FrameTime"/"GPUBusy"; 2.3+ (e.g. 2.6.1) writes "MsBetweenPresents"/"MsGPUBusy".
+        int ft = Col("FrameTime", "MsBetweenPresents"), gpu = Col("GPUBusy", "MsGPUBusy");
         if (ft < 0) throw new InvalidDataException("This doesn't look like a PresentMon capture (no FrameTime or MsBetweenPresents column).");
 
         var bySwap = new Dictionary<string, (string App, int Pid, List<double> Ft, List<double> Gpu, bool GpuOk)>();

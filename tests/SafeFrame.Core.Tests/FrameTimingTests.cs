@@ -67,6 +67,20 @@ public class PresentMonCsvTests
     }
 
     [Fact]
+    public void Parses_PresentMon_2_6_columns_including_gpu_busy()
+    {
+        // Header exactly as written by PresentMon 2.6.1 (captured from a real run).
+        var sb = new StringBuilder("Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,TimeInMs,MsBetweenSimulationStart,MsBetweenPresents,MsBetweenDisplayChange,MsInPresentAPI,MsRenderPresentLatency,MsUntilDisplayed,CPUStartTimeInMs,MsBetweenAppStart,MsCPUBusy,MsCPUWait,MsGPULatency,MsGPUTime,MsGPUBusy,MsGPUWait,MsAnimationError,AnimationTime,MsFlipDelay,MsAllInputToPhotonLatency,MsClickToPhotonLatency\n");
+        for (int i = 0; i < 200; i++)
+            sb.Append(CultureInfo.InvariantCulture, $"game.exe,26924,0x121F51B80,DXGI,0,512,1,Hardware: Independent Flip,{10000 + i * 8.0:0.0000},NA,8.0000,8.0000,0.4,9.0,9.0,{10000 + i * 8.0:0.0000},8.0,5.8,0.4,8.2,7.9,7.9,0.0,0.39,10017.9,NA,NA,NA\n");
+        var c = PresentMonCsv.Parse(new StringReader(sb.ToString()));
+        Assert.Equal(200, c.FrameTimesMs.Count);
+        Assert.Equal(0, c.RowsSkipped);
+        Assert.NotNull(c.GpuBusyMs);
+        Assert.All(c.GpuBusyMs!, g => Assert.Equal(7.9, g, 3));
+    }
+
+    [Fact]
     public void Picks_the_busiest_swap_chain()
     {
         var csv = Frames.Csv2x(Frames.Synthetic(300, 8), swap: "0xMAIN") +

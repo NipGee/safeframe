@@ -139,7 +139,8 @@ switch (cmd)
                 if (json) { Console.WriteLine(JsonSerializer.Serialize(c, jsonOptions)); break; }
                 Console.WriteLine($"{c.Application}: {c.Segments.Count} segments. {c.Notes}");
                 foreach (var s in c.Segments)
-                    Console.WriteLine($"  {s.DurationSeconds,6:0.0}s  avg {s.AverageFps,6:0.0} fps | 1% low {s.OnePercentLowFps,6:0.0} | 0.1% low {s.PointOnePercentLowFps,6:0.0} | p99 {s.P99FrameTimeMs,5:0.00} ms | sd {s.FrameTimeStdDevMs,5:0.00} ms | stutters {s.Stutters}");
+                    Console.WriteLine($"  {s.DurationSeconds,6:0.0}s  avg {s.AverageFps,6:0.0} fps | 1% low {s.OnePercentLowFps,6:0.0} | 0.1% low {s.PointOnePercentLowFps,6:0.0} | p99 {s.P99FrameTimeMs,5:0.00} ms | sd {s.FrameTimeStdDevMs,5:0.00} ms | stutters {s.Stutters}" +
+                        (s.GpuBoundShare is { } g ? $" | GPU-bound {g:P0}" : ""));
                 var hint = SafeFrame.Core.Benchmarking.FrameComparer.GpuBoundHint(c.Segments);
                 if (hint is not null) Console.WriteLine(hint);
             }

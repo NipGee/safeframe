@@ -28,6 +28,7 @@ public sealed class CaptureItem
             if (s.Count == 0) return "";
             return $"avg {s.Average(x => x.AverageFps):0.0} fps · 1% low {s.Average(x => x.OnePercentLowFps):0.0} · " +
                    $"p99 {s.Average(x => x.P99FrameTimeMs):0.0} ms · {s.Sum(x => x.Frames):N0} frames in {s.Count} segments" +
+                   (s.All(x => x.GpuBoundShare is not null) ? $" · GPU-bound {s.Average(x => x.GpuBoundShare!.Value):P0}" : "") +
                    (string.IsNullOrEmpty(Model.Notes) ? "" : " · " + Model.Notes);
         }
     }
