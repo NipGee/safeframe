@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    All build output goes to one artifacts folder (.NET 8 "artifacts output" layout).
+    Set SAFEFRAME_ARTIFACTS to a short path (e.g. C:\b\sf) when the repository lives in a deep
+    folder: Windows' 260-character path limit otherwise breaks the build when long paths are disabled.
+  -->
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath Condition="'$(SAFEFRAME_ARTIFACTS)' != ''">$(SAFEFRAME_ARTIFACTS)</ArtifactsPath>
+    <ArtifactsPath Condition="'$(SAFEFRAME_ARTIFACTS)' == ''">$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <Company>SafeFrame</Company>
+    <Product>SafeFrame</Product>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>

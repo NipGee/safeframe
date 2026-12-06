@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- WinExe: no console window flashes when UAC launches it. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>SafeFrame.Broker</AssemblyName>
+    <!-- requireAdministrator: this tiny helper is the only SafeFrame component that runs elevated. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SafeFrame.Core\SafeFrame.Core.csproj" />
+    <ProjectReference Include="..\SafeFrame.Windows\SafeFrame.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,140 @@
+# SafeFrame CI
+#
+#  * Every push / pull request: build, unit tests, UI smoke tests, unsigned MSI as a build artifact.
+#  * Tags "v1.2.3": signed release. Needs these repository secrets / variables:
+#      secrets.SIGNING_CERT_PFX_BASE64   Authenticode code-signing certificate (.pfx, base64)
+#      secrets.SIGNING_CERT_PASSWORD     its password
+#      secrets.SAFEFRAME_UPDATE_KEY_PEM  update-manifest private key (tools/SafeFrame.ReleaseTool keygen)
+#      vars.SAFEFRAME_UPDATE_PUBLIC_KEY  matching public key (base64), baked into the app
+#    If the signing secrets are missing the release job fails instead of shipping unsigned binaries.
+#
+# Nothing here runs SafeFrame against the runner's system beyond the read-only UI smoke tests.
+# Actions are pinned to full commit SHAs (tag in the trailing comment); update them deliberately.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SAFEFRAME_ARTIFACTS: C:\sf
+
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Server 2022 = Windows 10 21H2 code base; Server 2025 = Windows 11 24H2 code base.
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        run: dotnet build SafeFrame.sln -c Release
+
+      - name: Unit tests
+        run: dotnet test SafeFrame.sln -c Release --no-build --filter "Category!=UI" --logger trx --results-directory C:\sf\test-results
+
+      - name: UI smoke tests
+        run: dotnet test tests/SafeFrame.App.UiTests -c Release --no-build --logger trx --results-directory C:\sf\test-results
+
+      - name: Unsigned MSI
+        if: matrix.os == 'windows-2022'
+        shell: pwsh
+        run: ./scripts/Build-Release.ps1 -Version 0.0.0 -SkipTests -OutDir C:\sf\release
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-${{ matrix.os }}
+          path: C:\sf\test-results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.os == 'windows-2022'
+        with:
+          name: SafeFrame-unsigned-msi
+          path: C:\sf\release\*.msi
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-test
+    runs-on: windows-2022
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Import signing certificate
+        id: cert
+        shell: pwsh
+        env:
+          PFX: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          if (-not $env:PFX) { throw 'SIGNING_CERT_PFX_BASE64 is not set; refusing to publish an unsigned release.' }
+          $path = Join-Path $env:RUNNER_TEMP 'sign.pfx'
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:PFX))
+          $secure = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password $secure
+          Remove-Item $path
+          "thumbprint=$($cert.Thumbprint)" >> $env:GITHUB_OUTPUT
+
+      - name: Build, sign and package
+        shell: pwsh
+        env:
+          UPDATE_PUBLIC_KEY: ${{ vars.SAFEFRAME_UPDATE_PUBLIC_KEY }}
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $manifestUrl = 'https://github.com/${{ github.repository }}/releases/latest/download/manifest.json'
+          ./scripts/Build-Release.ps1 -Version $version -OutDir C:\sf\release `
+            -CertThumbprint '${{ steps.cert.outputs.thumbprint }}' `
+            -UpdateManifestUrl $manifestUrl -UpdatePublicKey $env:UPDATE_PUBLIC_KEY -UpdateHosts github.com
+
+      - name: Sign update manifest
+        shell: pwsh
+        env:
+          KEY_PEM: ${{ secrets.SAFEFRAME_UPDATE_KEY_PEM }}
+          UPDATE_PUBLIC_KEY: ${{ vars.SAFEFRAME_UPDATE_PUBLIC_KEY }}
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $msi = "C:\sf\release\SafeFrame-$version-x64.msi"
+          $url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/SafeFrame-$version-x64.msi"
+          $key = Join-Path $env:RUNNER_TEMP 'update.pem'
+          try {
+            Set-Content -Path $key -Value $env:KEY_PEM -NoNewline
+            dotnet run --project tools/SafeFrame.ReleaseTool -c Release -- sign --key $key --version $version --url $url --msi $msi --out C:\sf\release\manifest.json
+            if ($LASTEXITCODE -ne 0) { throw 'manifest signing failed' }
+          } finally { Remove-Item $key -ErrorAction SilentlyContinue }
+          dotnet run --project tools/SafeFrame.ReleaseTool -c Release -- verify --manifest C:\sf\release\manifest.json --public-key $env:UPDATE_PUBLIC_KEY --hosts github.com
+          if ($LASTEXITCODE -ne 0) { throw 'manifest does not verify against the public key baked into the app' }
+
+      - name: Remove signing certificate
+        if: always()
+        shell: pwsh
+        run: |
+          $t = '${{ steps.cert.outputs.thumbprint }}'
+          if ($t) { Remove-Item "Cert:\CurrentUser\My\$t" -ErrorAction SilentlyContinue }
+
+      - name: Publish GitHub release (draft)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Draft: a maintainer reviews and publishes it. Only then does the manifest become "latest".
+          gh release create '${{ github.ref_name }}' --draft --title 'SafeFrame ${{ github.ref_name }}' `
+            (Get-ChildItem C:\sf\release\*.msi).FullName C:\sf\release\manifest.json C:\sf\release\SHA256SUMS.txt

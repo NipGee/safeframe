@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Stops MSBuild from importing the repository's Directory.Build.props (its .NET "artifacts output"
+    layout does not apply to WiX projects). Output still goes under SAFEFRAME_ARTIFACTS when set,
+    to stay clear of the 260-character path limit.
+  -->
+  <PropertyGroup>
+    <SafeFrameOut Condition="'$(SAFEFRAME_ARTIFACTS)' != ''">$(SAFEFRAME_ARTIFACTS)\installer\</SafeFrameOut>
+    <SafeFrameOut Condition="'$(SAFEFRAME_ARTIFACTS)' == ''">$(MSBuildThisFileDirectory)..\artifacts\installer\</SafeFrameOut>
+    <BaseIntermediateOutputPath>$(SafeFrameOut)obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(SafeFrameOut)bin\</BaseOutputPath>
+  </PropertyGroup>
+</Project>

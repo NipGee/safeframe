@@ -1,0 +1,72 @@
+<!--
+  SafeFrame installer.
+
+  What it does:
+    * Installs the publish folder to Program Files\SafeFrame (per-machine, so standard users can't
+      replace the elevated helper SafeFrame.Broker.exe).
+    * Adds one Start menu shortcut.
+  What it deliberately does NOT do:
+    * No service, scheduled task, driver, Run key, firewall rule or registry tweak. SafeFrame registers
+      its own sign-in recovery entry (HKCU Run) only while a temporary change is active.
+    * No auto-start and no telemetry.
+  On uninstall (not on upgrade):
+    * Runs "safeframe-cli uninstall-cleanup" as the user who uninstalls, before files are removed. It
+      finishes any interrupted temporary changes, removes the sign-in recovery entry and archives the
+      change journal and logs to %LOCALAPPDATA%\SafeFrame\recovery-log. It deletes nothing and never
+      blocks uninstall (Return="ignore"). User data in %LOCALAPPDATA%\SafeFrame is left in place.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="SafeFrame"
+           Manufacturer="SafeFrame"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="6F1C2B7E-8D4A-4E3F-9B1A-5C7D2E8F0A31"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of SafeFrame is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="SafeFrame" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="B3E2A9D4-5F61-4C8B-8E0D-2A7C9F1B6E54">
+        <Shortcut Id="SafeFrameShortcut"
+                  Name="SafeFrame"
+                  Description="Transparent, reversible gaming optimizer"
+                  Target="[INSTALLFOLDER]SafeFrame.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\SafeFrame\Installer" Name="StartMenuShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="SafeFrame" Level="1">
+      <Files Directory="INSTALLFOLDER" Include="$(var.PublishDir)**">
+        <!-- Debug symbols are not shipped. -->
+        <Exclude Files="$(var.PublishDir)**\*.pdb" />
+      </Files>
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+
+    <!--
+      Deferred + impersonated: runs as the uninstalling user (their %LOCALAPPDATA% and HKCU), not as
+      LocalSystem. Return="ignore": recovery problems are reported in the archived summary and never
+      leave a half-removed product.
+    -->
+    <CustomAction Id="SafeFrameUninstallCleanup"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[INSTALLFOLDER]safeframe-cli.exe&quot; uninstall-cleanup"
+                  Execute="deferred"
+                  Impersonate="yes"
+                  Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="SafeFrameUninstallCleanup" Before="RemoveFiles"
+              Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

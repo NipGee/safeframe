@@ -1,0 +1,17 @@
+# Build output
+artifacts/
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Never commit signing material
+*.pem
+*.pfx
+*.p12
+*.key
+*.snk
+
+# Local tooling
+.claude/settings.local.json

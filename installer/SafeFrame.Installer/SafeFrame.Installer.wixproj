@@ -1,0 +1,23 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    Per-machine MSI for SafeFrame. Built by scripts/Build-Release.ps1 from a publish folder:
+
+      dotnet build installer/SafeFrame.Installer -c Release -p:PublishDir=<folder> -p:ProductVersion=1.2.3
+
+    WiX 5 is used on purpose: it is MS-RL licensed and needs no EULA acceptance step on build machines.
+    Building the MSI changes nothing on the build machine; only installing it does.
+  -->
+  <PropertyGroup>
+    <OutputName>SafeFrame</OutputName>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">0.1.0</ProductVersion>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <SuppressValidation>false</SuppressValidation>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DefineConstants>PublishDir=$(PublishDir);ProductVersion=$(ProductVersion)</DefineConstants>
+  </PropertyGroup>
+
+  <Target Name="SafeFrameCheckPublishDir" BeforeTargets="CoreCompile">
+    <Error Condition="'$(PublishDir)' == '' Or !Exists('$(PublishDir)SafeFrame.exe') Or !Exists('$(PublishDir)safeframe-cli.exe') Or !Exists('$(PublishDir)SafeFrame.Broker.exe')"
+           Text="PublishDir must point to a folder with SafeFrame.exe, safeframe-cli.exe and SafeFrame.Broker.exe (and end with a backslash). Use scripts/Build-Release.ps1." />
+  </Target>
+</Project>

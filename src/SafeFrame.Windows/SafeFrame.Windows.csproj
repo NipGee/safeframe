@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SafeFrame.Core\SafeFrame.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SafeFrame.Windows.Tests" />
+  </ItemGroup>
+
+  <!-- Release builds pass these (see scripts/Build-Release.ps1). Empty = updates disabled. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="SafeFrame.UpdateManifestUrl" Value="$(SafeFrameUpdateManifestUrl)" />
+    <AssemblyMetadata Include="SafeFrame.UpdatePublicKey" Value="$(SafeFrameUpdatePublicKey)" />
+    <AssemblyMetadata Include="SafeFrame.UpdateHosts" Value="$(SafeFrameUpdateHosts)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,547 @@
+<Window x:Class="SafeFrame.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SafeFrame — transparent gaming optimizer" Width="1100" Height="760" MinWidth="760" MinHeight="520"
+        Background="{StaticResource Page}" WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <!-- Header: mode banner is always visible -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="16,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox Content="Advanced view" IsChecked="{Binding AdvancedView}" Margin="0,0,16,0" VerticalAlignment="Center"
+                              AutomationProperties.HelpText="Shows technical details such as API calls and identifiers" />
+                    <CheckBox Content="Allow changes this session" IsChecked="{Binding AllowChanges}" VerticalAlignment="Center" Margin="0,0,16,0"
+                              AutomationProperties.AutomationId="AllowChanges"
+                              AutomationProperties.HelpText="Off by default. Even when on, every change is previewed and confirmed." />
+                    <Button Content="Scan again" Command="{Binding ScanCommand}" Style="{StaticResource PrimaryButton}" Margin="0" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="SafeFrame" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding ModeBanner}" Foreground="{StaticResource Muted}" AutomationProperties.AutomationId="ModeBanner" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Status bar -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" Padding="12,6">
+            <DockPanel>
+                <ProgressBar DockPanel.Dock="Right" Width="140" Height="10" IsIndeterminate="True"
+                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Working" />
+                <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+
+        <TabControl TabStripPlacement="Left" BorderThickness="0" Background="{StaticResource Page}" Padding="20">
+            <TabControl.Resources>
+                <Style TargetType="TabItem">
+                    <Setter Property="Padding" Value="16,10" />
+                    <Setter Property="MinWidth" Value="170" />
+                    <Setter Property="HorizontalContentAlignment" Value="Left" />
+                    <Setter Property="FontSize" Value="14" />
+                </Style>
+            </TabControl.Resources>
+
+            <!-- ================= Dashboard ================= -->
+            <TabItem Header="Dashboard">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource H1}" Text="Your PC" />
+                        <ItemsControl ItemsSource="{Binding Warnings}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource WarnBack}" CornerRadius="6" Padding="10,6" Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource H2}" Text="System summary (read-only scan)" />
+                                <ItemsControl ItemsSource="{Binding SystemLines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Body}" /></DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0"
+                                           Text="Scan data stays on this PC. SafeFrame does not send hardware or usage information anywhere." />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource H2}" Text="Game Mode" />
+                                <TextBlock Style="{StaticResource Body}" Text="{Binding Games.GameModeStatus}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource H2}" Text="Top suggestions" />
+                                <ItemsControl ItemsSource="{Binding Recommendations}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                                <Border Style="{StaticResource Chip}"><TextBlock Text="{Binding RiskLabel}" /></Border>
+                                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0" Text="Open Recommendations to see details and previews." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= Recommendations ================= -->
+            <TabItem Header="Recommendations">
+                <DockPanel MaxWidth="900" HorizontalAlignment="Left">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource H1}" Text="Recommendations for this PC" />
+                        <TextBlock Style="{StaticResource MutedText}"
+                                   Text="Impact levels are estimates until you measure. Nothing is applied without a preview and your confirmation." />
+                        <DockPanel Margin="0,8,0,12">
+                            <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MinHeight="28" VerticalContentAlignment="Center"
+                                     AutomationProperties.Name="Search recommendations" />
+                        </DockPanel>
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding RecommendationsView}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource H2}" Text="{Binding Title}" />
+                                            <WrapPanel Margin="0,0,0,8">
+                                                <Border Style="{StaticResource Chip}"><TextBlock Text="{Binding RiskLabel}" /></Border>
+                                                <Border Style="{StaticResource Chip}"><TextBlock Text="{Binding ImpactLabel}" /></Border>
+                                                <Border Style="{StaticResource Chip}"><TextBlock Text="{Binding Category}" /></Border>
+                                            </WrapPanel>
+                                            <TextBlock Style="{StaticResource Body}" Text="{Binding Explanation}" />
+                                            <TextBlock Style="{StaticResource MutedText}">
+                                                <Run Text="Could affect: " FontWeight="SemiBold" /><Run Text="{Binding Model.AffectedAreas, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock Style="{StaticResource MutedText}">
+                                                <Run Text="Undo: " FontWeight="SemiBold" /><Run Text="{Binding Model.ReversalMethod, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock Style="{StaticResource MutedText}" FontFamily="Consolas" Text="{Binding Model.TechnicalDetail}"
+                                                       Visibility="{Binding DataContext.AdvancedView, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Style="{StaticResource Body}" FontStyle="Italic" Text="{Binding Status}" Margin="0,6,0,8" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="Preview change…"
+                                                        Command="{Binding DataContext.PreviewCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        Visibility="{Binding HasPreview, Converter={StaticResource BoolToVis}}"
+                                                        AutomationProperties.Name="{Binding Title, StringFormat=Preview: {0}}" />
+                                                <Button Content="Open Windows Settings"
+                                                        Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        Visibility="{Binding HasSettingsLink, Converter={StaticResource BoolToVis}}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ================= Game Mode ================= -->
+            <TabItem Header="Game Mode">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="900" HorizontalAlignment="Left" DataContext="{Binding Games}">
+                        <TextBlock Style="{StaticResource H1}" Text="Game Mode" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <CheckBox Content="Turn on Game Mode" IsChecked="{Binding GameModeEnabled}" FontSize="15" Margin="0,0,0,8"
+                                          AutomationProperties.HelpText="When on, temporary changes from a game's profile are applied while that game runs" />
+                                <TextBlock Style="{StaticResource Body}" Text="{Binding GameModeStatus}" FontWeight="SemiBold"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                                           Text="When a game that has a profile starts, SafeFrame applies that profile's temporary changes and restores them when the game closes, when SafeFrame closes, when SafeFrame next starts, or at your next sign-in after a crash or restart. It never closes or suspends apps, never touches anti-cheat, security or Windows processes, and never modifies game files." />
+                                <Button Content="Restore now" Command="{Binding RestoreNowCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                        AutomationProperties.HelpText="Immediately undo any temporary Game Mode changes" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{StaticResource InfoBack}" CornerRadius="6" Padding="12">
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="Honest expectations: raising a game's priority mostly helps when other programs compete for the CPU. If your graphics card is the bottleneck you may see no difference. Use the Performance page to measure." />
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= Game Profiles ================= -->
+            <TabItem Header="Game Profiles">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="900" HorizontalAlignment="Left" DataContext="{Binding Games}">
+                        <TextBlock Style="{StaticResource H1}" Text="Game profiles" />
+                        <ItemsControl ItemsSource="{Binding Profiles}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <CheckBox DockPanel.Dock="Right" Content="Enabled" IsChecked="{Binding Enabled}" VerticalAlignment="Center" />
+                                                <TextBlock Style="{StaticResource H2}" Text="{Binding Name}" />
+                                            </DockPanel>
+                                            <TextBlock Style="{StaticResource MutedText}" Text="{Binding Executable}" FontFamily="Consolas" />
+                                            <TextBlock Style="{StaticResource MutedText}" Text="{Binding Identity}" />
+                                            <CheckBox Content="Raise the game's priority to Above normal while it runs" IsChecked="{Binding BoostPriority}" Margin="0,8,0,4" />
+                                            <CheckBox Content="Use the High performance power plan while playing (plugged in only, if available)" IsChecked="{Binding UseHighPerformancePower}" Margin="0,0,0,8" />
+                                            <TextBlock Text="Apps to lower priority while playing (process names, comma-separated, e.g. OneDrive, Teams):" TextWrapping="Wrap" />
+                                            <TextBox Text="{Binding AppsText, UpdateSourceTrigger=PropertyChanged}" MinHeight="28" Margin="0,4,0,8"
+                                                     AutomationProperties.Name="Apps to lower priority while playing" />
+                                            <Border Background="{StaticResource Page}" CornerRadius="4" Padding="10" Margin="0,0,0,8">
+                                                <StackPanel>
+                                                    <TextBlock Text="Preview — what Game Mode will do:" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                                    <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </Border>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="Save" Style="{StaticResource PrimaryButton}"
+                                                        Command="{Binding DataContext.Games.SaveProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="{Binding Name, StringFormat=Save profile for {0}}" />
+                                                <Button Content="Re-approve after update…"
+                                                        Command="{Binding DataContext.Games.RepinCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                                <Button Content="Remove…"
+                                                        Command="{Binding DataContext.Games.RemoveProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="{Binding Name, StringFormat=Remove profile for {0}}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource H2}" Text="Installed games" />
+                                <TextBlock Style="{StaticResource MutedText}" Text="{Binding LibraryStatus}" />
+                                <DataGrid ItemsSource="{Binding Detected}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                                          MaxHeight="320" Margin="0,6,0,8" AutomationProperties.Name="Installed games">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Game" Binding="{Binding Name}" Width="*" />
+                                        <DataGridTextColumn Header="From" Binding="{Binding Source}" Width="80" />
+                                        <DataGridTemplateColumn Header="" Width="150">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="{Binding Action}" Margin="2"
+                                                            IsEnabled="{Binding HasProfile, Converter={StaticResource InverseBool}}"
+                                                            Command="{Binding DataContext.Games.CreateProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat=Create profile for {0}}" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Add a game manually…" Command="{Binding AddManualCommand}" />
+                                    <Button Content="Look for games again" Command="{Binding ScanLibraryCommand}" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0"
+                                           Text="Games are found from Steam, Epic Games and GOG launcher lists. Steam doesn't record which .exe a game uses, so you'll be asked to pick it. Game configuration files are never edited." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= Services ================= -->
+            <TabItem Header="Services">
+                <DockPanel MaxWidth="1000" HorizontalAlignment="Left" DataContext="{Binding Services}">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource H1}" Text="Windows services" />
+                        <Border Background="{StaticResource InfoBack}" CornerRadius="6" Padding="12" Margin="0,0,0,8">
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="SafeFrame can change only a short, curated list of services, prefers Manual over Disabled, and never touches security, update, networking, audio, input, storage, authentication, driver or anti-cheat services. Changing a start type needs administrator approval, creates a restore point first, takes effect after a restart, and can be undone from History. Turn on Advanced view to see every service (read-only)." />
+                        </Border>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshCommand}" />
+                            <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MinHeight="28" Margin="0,4,8,4"
+                                     AutomationProperties.Name="Search services" ToolTip="Search services" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource MutedText}" Text="{Binding Status}" />
+                    </StackPanel>
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="{Binding Selected.DisplayName}" />
+                            <TextBlock Style="{StaticResource MutedText}"><Run Text="{Binding Selected.Name, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Selected.Risk, Mode=OneWay}" /></TextBlock>
+                            <TextBlock Style="{StaticResource Body}" Text="{Binding Selected.Purpose}" />
+                            <TextBlock Style="{StaticResource Body}" Text="{Binding Selected.Recommendation}" FontWeight="SemiBold" />
+                            <TextBlock Style="{StaticResource Body}" Text="{Binding Selected.Impact}" />
+                            <TextBlock Style="{StaticResource MutedText}" Text="{Binding Selected.Dependencies}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding Selected.IsChangeable, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="New start type:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <ComboBox ItemsSource="{Binding Selected.Targets}" SelectedItem="{Binding Selected.SelectedTarget}" MinWidth="160"
+                                          AutomationProperties.Name="New start type" />
+                                <Button Content="Preview change…" Style="{StaticResource PrimaryButton}" Command="{Binding PreviewCommand}" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <DataGrid ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" SelectionMode="Single" AutomationProperties.Name="Services">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Service" Binding="{Binding DisplayName}" Width="*" />
+                            <DataGridTextColumn Header="Status" Binding="{Binding State}" Width="80" />
+                            <DataGridTextColumn Header="Start type" Binding="{Binding StartType}" Width="150" />
+                            <DataGridTextColumn Header="SafeFrame" Binding="{Binding Risk}" Width="180" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ================= Startup ================= -->
+            <TabItem Header="Startup">
+                <DockPanel MaxWidth="1000" HorizontalAlignment="Left" DataContext="{Binding Startup}">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource H1}" Text="Startup programs" />
+                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Uses the same on/off switch as Task Manager and Settings › Apps › Startup. Programs and their entries are never deleted. Security and anti-cheat items can't be turned off. All-users entries need administrator approval." />
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshCommand}" />
+                            <TextBlock Style="{StaticResource MutedText}" Text="{Binding Status}" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                              AutomationProperties.Name="Startup programs">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="180" />
+                            <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="150" />
+                            <DataGridTextColumn Header="State" Binding="{Binding State}" Width="50" />
+                            <DataGridTemplateColumn Header="Notes" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Note}" TextWrapping="Wrap" ToolTip="{Binding Command}" Margin="2" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="" Width="110">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding Action}" Margin="2" IsEnabled="{Binding CanToggle}"
+                                                Command="{Binding DataContext.Startup.ToggleCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{Binding Name, StringFormat=Change startup setting for {0}}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ================= Performance ================= -->
+            <TabItem Header="Performance">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource H1}" Text="Measure before and after" />
+
+                        <!-- Frame timing (PresentMon) -->
+                        <StackPanel DataContext="{Binding Frames}">
+                            <Border Background="{StaticResource InfoBack}" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+                                <TextBlock TextWrapping="Wrap"
+                                           Text="Frame timing is recorded with PresentMon while you play. Each measurement is split into 3 equal segments so SafeFrame can see how much results vary on their own. A change is only called better or worse when the difference is larger than that variation (95% confidence) and at least 2%. Play the same scene, with the same settings, for every measurement." />
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource H2}" Text="1. Measurement tool" />
+                                    <TextBlock Style="{StaticResource Body}" Text="{Binding ToolStatus}" />
+                                    <TextBlock Style="{StaticResource MutedText}" Text="{Binding AccessText}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <Button Content="Choose PresentMon.exe…" Command="{Binding LocateCommand}" />
+                                        <Button Content="Open PresentMon download page" Command="{Binding DownloadPageCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource H2}" Text="2. Record" />
+                                    <TextBlock Style="{StaticResource MutedText}" Text="Start the game first, then pick its window here." />
+                                    <DockPanel Margin="0,6,0,6">
+                                        <Button DockPanel.Dock="Right" Content="Refresh list" Command="{Binding RefreshTargetsCommand}" />
+                                        <ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" DisplayMemberPath="Display" MinHeight="28" Margin="0,4,8,4"
+                                                  AutomationProperties.Name="Game to measure" />
+                                    </DockPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="This is the" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <ComboBox ItemsSource="{Binding Labels}" SelectedItem="{Binding Label}" MinWidth="100" AutomationProperties.Name="Measurement label" />
+                                        <TextBlock Text="measurement. Length:" VerticalAlignment="Center" Margin="6,0" />
+                                        <ComboBox ItemsSource="{Binding Durations}" SelectedItem="{Binding Duration}" MinWidth="70" AutomationProperties.Name="Length in seconds" />
+                                        <TextBlock Text="seconds. Start after" VerticalAlignment="Center" Margin="6,0" />
+                                        <TextBox Text="{Binding Delay, UpdateSourceTrigger=PropertyChanged}" Width="40" AutomationProperties.Name="Start delay in seconds" />
+                                        <TextBlock Text="seconds." VerticalAlignment="Center" Margin="6,0" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button Content="Measure…" Style="{StaticResource PrimaryButton}" Command="{Binding MeasureCommand}" />
+                                        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Margin="8,0,0,0" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource H2}" Text="3. Compare" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="Game:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <ComboBox ItemsSource="{Binding Applications}" SelectedItem="{Binding Application}" MinWidth="200" AutomationProperties.Name="Game to compare" />
+                                        <Button Content="Save report…" Command="{Binding ExportCommand}" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                    <Border Background="{StaticResource InfoBack}" CornerRadius="4" Padding="8" Margin="0,0,0,6" Visibility="{Binding HasHint, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" />
+                                    </Border>
+                                    <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                                              AutomationProperties.Name="Frame-time comparison">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Metric (measured)" Binding="{Binding Metric}" Width="210" />
+                                            <DataGridTextColumn Header="Baseline (± 95%)" Binding="{Binding Baseline}" Width="140" />
+                                            <DataGridTextColumn Header="After (± 95%)" Binding="{Binding After}" Width="140" />
+                                            <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="150" />
+                                            <DataGridTextColumn Header="Result" Binding="{Binding Result}" Width="*" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0"
+                                               Text="Needs at least one Baseline and one After measurement of the same game. 1% / 0.1% low = 1000 ÷ 99th / 99.9th percentile frame time." />
+                                    <TextBlock Style="{StaticResource H2}" Text="Saved measurements" Margin="0,10,0,4" />
+                                    <ItemsControl ItemsSource="{Binding Captures}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,2">
+                                                    <Button DockPanel.Dock="Right" Content="Delete…" Margin="4,0,0,0"
+                                                            Command="{Binding DataContext.Frames.DeleteCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="{Binding When, StringFormat=Delete measurement from {0}}" />
+                                                    <TextBlock TextWrapping="Wrap"><Run Text="{Binding Label, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Application, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding When, Mode=OneWay}" /><LineBreak /><Run Text="{Binding Summary, Mode=OneWay}" Foreground="{StaticResource Muted}" /></TextBlock>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="Open captures folder" Command="{Binding OpenCapturesCommand}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- System load (kept from Phase 1) -->
+                        <TextBlock Style="{StaticResource H2}" Text="System load (not a frame-rate test)" Margin="0,12,0,4" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource MutedText}" Text="Overall CPU, memory and process count over 5 seconds. Keep the same apps open for both measurements." Margin="0,0,0,6" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <Button Content="1. Measure baseline" Command="{Binding BaselineCommand}" />
+                                    <Button Content="2. Measure again" Command="{Binding AfterCommand}" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Body}"><Run Text="Baseline: " FontWeight="SemiBold" /><Run Text="{Binding BaselineText, Mode=OneWay}" /></TextBlock>
+                                <TextBlock Style="{StaticResource Body}"><Run Text="After: " FontWeight="SemiBold" /><Run Text="{Binding AfterText, Mode=OneWay}" /></TextBlock>
+                                <DataGrid ItemsSource="{Binding Comparison}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Margin="0,8,0,0"
+                                          AutomationProperties.Name="Measured comparison">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Metric (measured)" Binding="{Binding Metric}" Width="*" />
+                                        <DataGridTextColumn Header="Baseline" Binding="{Binding Baseline}" Width="90" />
+                                        <DataGridTextColumn Header="After" Binding="{Binding After}" Width="90" />
+                                        <DataGridTextColumn Header="Change" Binding="{Binding Delta}" Width="90" />
+                                        <DataGridTextColumn Header="Result" Binding="{Binding Verdict}" Width="170" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= History ================= -->
+            <TabItem Header="History">
+                <DockPanel MaxWidth="900" HorizontalAlignment="Left">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource H1}" Text="Change history" />
+                        <TextBlock Style="{StaticResource MutedText}" Text="Every change SafeFrame makes — including temporary Game Mode changes — is recorded here with the original value, so it can be undone." Margin="0,0,0,8" />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding History}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Undo" VerticalAlignment="Top" Margin="0"
+                                                    Command="{Binding DataContext.UndoCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanUndo, Converter={StaticResource BoolToVis}}"
+                                                    AutomationProperties.Name="{Binding Title, StringFormat=Undo: {0}}" />
+                                            <StackPanel>
+                                                <TextBlock Style="{StaticResource H2}" Text="{Binding Title}" />
+                                                <TextBlock Style="{StaticResource MutedText}"><Run Text="{Binding When, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Status, Mode=OneWay}" /></TextBlock>
+                                                <ItemsControl ItemsSource="{Binding Lines}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Body}" /></DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ================= Recovery ================= -->
+            <TabItem Header="Recovery">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+                    <TextBlock Style="{StaticResource H1}" Text="Recovery" />
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="System Restore point" />
+                            <TextBlock Style="{StaticResource Body}" Text="Asks Windows to save a restore point you can return to from Windows recovery options. SafeFrame also requests one automatically before changing a service. Needs administrator approval; Windows allows at most one per 24 hours." />
+                            <Button Content="Create restore point…" Command="{Binding RestorePointCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="Restore defaults" />
+                            <TextBlock Style="{StaticResource Body}" Text="Sets the settings SafeFrame manages back to Windows defaults (currently: the Balanced power plan). You'll see a preview first." />
+                            <Button Content="Restore defaults…" Command="{Binding RestoreDefaultsCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="Emergency Recovery" />
+                            <TextBlock Style="{StaticResource Body}" Text="Puts back the original value of every setting SafeFrame has changed, newest first. Use this if something seems wrong after an optimization." />
+                            <Button Content="Run Emergency Recovery…" Command="{Binding EmergencyCommand}" HorizontalAlignment="Left" />
+                            <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0"
+                                       Text="If the app won't open, run:  safeframe-cli emergency-recovery --confirm" FontFamily="Consolas" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="Updates" />
+                            <TextBlock Style="{StaticResource MutedText}" Text="{Binding VersionText}" />
+                            <TextBlock Style="{StaticResource Body}" Text="{Binding UpdateStatus}" AutomationProperties.AutomationId="UpdateStatus" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Check for updates" Command="{Binding CheckUpdatesCommand}" />
+                                <Button Content="Download and install…" Command="{Binding InstallUpdateCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="Prepare to uninstall" />
+                            <TextBlock Style="{StaticResource Body}" Text="Restores temporary changes, removes SafeFrame's sign-in entry and keeps a copy of your history and logs. You choose whether lasting changes are undone too. The uninstaller does the same automatically, but can't ask you about lasting changes." />
+                            <Button Content="Prepare to uninstall…" Command="{Binding PrepareUninstallCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="Data and logs" />
+                            <TextBlock Style="{StaticResource Body}" Text="{Binding DataDirectory}" FontFamily="Consolas" />
+                            <TextBlock Style="{StaticResource MutedText}" Text="The change journal, game profiles and local logs live here. Logs never include your user name or profile path, and nothing is uploaded." />
+                            <Button Content="Open folder" Command="{Binding OpenDataFolderCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

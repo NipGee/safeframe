@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\SafeFrame.Core\SafeFrame.Core.csproj" />
+    <ProjectReference Include="..\SafeFrame.Windows\SafeFrame.Windows.csproj" />
+    <!-- Ships safeframe.exe next to the app: used by the sign-in recovery entry and the uninstaller. -->
+    <ProjectReference Include="..\SafeFrame.Cli\SafeFrame.Cli.csproj" />
+    <!-- Ships SafeFrame.Broker.exe next to the app: the on-demand elevated helper (UAC per use). -->
+    <ProjectReference Include="..\SafeFrame.Broker\SafeFrame.Broker.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- asInvoker: the UI never runs elevated. Privileged work goes to the broker (Phase 3). -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>SafeFrame</AssemblyName>
+  </PropertyGroup>
+
+</Project>

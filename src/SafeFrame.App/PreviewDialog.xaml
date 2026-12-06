@@ -1,0 +1,63 @@
+<Window x:Class="SafeFrame.App.PreviewDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Preview change" Width="640" SizeToContent="Height" MaxHeight="720"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
+        Background="{StaticResource Page}" ShowInTaskbar="False">
+    <DockPanel Margin="20">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <!-- Cancel is the default and the Escape action; Apply needs an explicit click. -->
+            <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" IsDefault="True" MinWidth="100"
+                    AutomationProperties.Name="Cancel, make no changes" />
+            <Button x:Name="ApplyButton" Content="Apply change" MinWidth="120" Margin="0"
+                    Style="{StaticResource PrimaryButton}" Click="Apply_Click"
+                    AutomationProperties.Name="Apply the previewed change" />
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock x:Name="TitleText" Style="{StaticResource H1}" TextWrapping="Wrap" />
+                <WrapPanel Margin="0,0,0,12">
+                    <Border Style="{StaticResource Chip}"><TextBlock x:Name="RiskText" /></Border>
+                    <Border Style="{StaticResource Chip}"><TextBlock x:Name="ImpactText" /></Border>
+                </WrapPanel>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource H2}" Text="Exactly what will change" />
+                        <DataGrid x:Name="ChangesGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                                  CanUserAddRows="False" GridLinesVisibility="Horizontal" BorderThickness="0"
+                                  AutomationProperties.Name="Settings that will change">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Setting" Binding="{Binding DisplayName}" Width="*" />
+                                <DataGridTextColumn Header="Now" Binding="{Binding CurrentDisplay}" Width="*" />
+                                <DataGridTextColumn Header="After" Binding="{Binding NewDisplay}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource H2}" Text="Why" />
+                        <TextBlock x:Name="WhyText" Style="{StaticResource Body}" />
+                        <TextBlock Style="{StaticResource H2}" Text="What could be affected" Margin="0,8,0,6" />
+                        <TextBlock x:Name="AffectedText" Style="{StaticResource Body}" />
+                        <TextBlock Style="{StaticResource H2}" Text="How to undo" Margin="0,8,0,6" />
+                        <TextBlock x:Name="UndoText" Style="{StaticResource Body}" />
+                        <TextBlock x:Name="TechText" Style="{StaticResource MutedText}" FontFamily="Consolas" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="DecisionBox" Background="{StaticResource InfoBack}" CornerRadius="6" Padding="12">
+                    <StackPanel>
+                        <TextBlock x:Name="DecisionText" Style="{StaticResource Body}" />
+                        <CheckBox x:Name="ExtraConfirm" Visibility="Collapsed" Margin="0,6,0,0"
+                                  Content="I have read what could be affected and want to apply this medium-risk change."
+                                  Checked="ExtraConfirm_Changed" Unchecked="ExtraConfirm_Changed" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
