@@ -68,6 +68,7 @@ public sealed class FramesViewModel : ObservableObject
     {
         _services = services;
         _dialogs = dialogs;
+        Rows.CollectionChanged += (_, _) => OnPropertyChanged(nameof(NeedsMeasurements));
         LocateCommand = new RelayCommand(_ => Locate(), _ => !IsMeasuring);
         DownloadPageCommand = new RelayCommand(_ => Process.Start(new ProcessStartInfo(DownloadPage) { UseShellExecute = true }));
         RefreshTargetsCommand = new RelayCommand(_ => RefreshTargets(), _ => !IsMeasuring);
@@ -240,6 +241,9 @@ public sealed class FramesViewModel : ObservableObject
         foreach (var r in FrameComparer.Compare(b.SelectMany(c => c.Segments).ToList(), a.SelectMany(c => c.Segments).ToList()))
             Rows.Add(new ComparisonRow(r));
     }
+
+    /// <summary>True while there is nothing to compare yet (shows the "record Baseline and After" hint).</summary>
+    public bool NeedsMeasurements => Rows.Count == 0;
 
     private void Export()
     {
